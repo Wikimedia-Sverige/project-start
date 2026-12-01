@@ -191,6 +191,10 @@ class Wiki:
             )
             data = request.submit()
             parsed_text = data['parse']['text']["*"]
+            print(
+                f"Page {page.title()} already exists. "
+                "Apply the following changes?"
+            )
             page.text = pywikibot.diff.cherry_pick(page.get(), parsed_text)
 
         if not self._dry_run:
