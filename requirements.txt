@@ -1,5 +1,5 @@
-pywikibot==8.1.2
-pyyaml==6.0
+pywikibot==11.10.0
+PyYAML==6.0.4
 # Used by Pywikibot, but not imported in project.
-mwparserfromhell==0.6.4
-python-dotenv==1.0.0
+mwparserfromhell==0.7.2
+python-dotenv==1.2.4
