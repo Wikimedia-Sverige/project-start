@@ -30,6 +30,8 @@ class Phab:
         self._last_request_time = 0.0
         load_dotenv()
         self._api_token = os.getenv("PHAB_API_TOKEN")
+        # Cache for project ids and names.
+        self._projects: dict[int, dict[str, str]] = {}
 
     def add_project(self, name_en, name_sv, description):
         """Add project.
@@ -65,7 +67,7 @@ class Phab:
                 )
             )
         else:
-            description = self._make_description(description, name_sv)
+            description = self._make_description(description, name_en, name_sv)
             parameters = {
                 "transactions": {
                     "0": {
@@ -114,10 +116,15 @@ class Phab:
             Name of the given project.
 
         """
+        project = self._projects.get(id_)
+        if project is not None:
+            return project.get("phid"), project.get("name")
+
         parameters = {"constraints": {"ids": [id_]}}
         response = self._make_request("project.search", parameters)
         phid = response["result"]["data"][0]["phid"]
         name = response["result"]["data"][0]["fields"]["name"]
+        self._projects[id_] = {"phid": phid, "name": name}
         return phid, name
 
     def _make_request(self, endpoint, parameters_dict):
@@ -140,6 +147,7 @@ class Phab:
         PhabApiError
             If the Conduit API response contains an error.
         """
+        # print(parameters_dict)
         wait_time = self._last_request_time - time() + \
             self._config["request_delay"]
         if wait_time > 0:
@@ -259,8 +267,6 @@ class Phab:
         ----------
         name : str
             Project name.
-        parent_name : str
-            Parent project name.
 
         Returns
         -------
@@ -292,7 +298,12 @@ class Phab:
         else:
             return response["result"]["data"][0]["id"]
 
-    def _make_description(self, description, name_sv):
+    def _make_description(
+        self,
+        description: str,
+        name_en: str,
+        name_sv: str
+    ) -> str:
         """Make a project description.
 
         Adds a link to the wiki project page at the start.
@@ -301,6 +312,8 @@ class Phab:
         ----------
         description : str
             Text to use in description.
+        name_en : str
+            Project name in English.
         name_sv : str
             Project name in Swedish.
 
@@ -314,8 +327,36 @@ class Phab:
                         .removesuffix('/'))
         wiki_url = f"{siteinfo.get('server')}{article_path}"
         project_namespace = self._wiki_config.get("project_namespace")
-        return (f"//[[{wiki_url}/{project_namespace}:{name_sv} | "
-                f"More project information (in Swedish)]]//\n\n{description}")
+        description = f"//[[{wiki_url}/{project_namespace}:{name_sv} | More project information (in Swedish)]]//\n\n{description}"  # noqa: 501
+
+        match = re.search(r"(\d+)$", name_en)
+        if match is not None:
+            year = int(match.group(1))
+            previous_year = year - 1
+            previous_project_name = re.sub(
+                r"(\d+)$",
+                str(previous_year),
+                name_en
+            )
+            print(previous_project_name)
+            parent_name = self._get_project_phid_and_name(
+                self._config["parent_project_id"]
+            )[1]
+            previous_project_phab_name = self._to_phab_project_name(
+                previous_project_name,
+                parent_name
+            )
+            previous_project = self._get_project_id(previous_project_phab_name)
+            print(previous_project_phab_name)
+            if previous_project:
+                print(previous_project)
+                description = (
+                    f"<< #{previous_project_phab_name}\n"
+                    f"{description}"
+                )
+                print(description)
+
+        return description
 
 
 class PhabApiError(Exception):
