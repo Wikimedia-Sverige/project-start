@@ -378,7 +378,7 @@ class Wiki:
 
         year_pages = self._config["year_pages"]
         simple_pages = year_pages["simple"]
-        for raw_title, template_name in simple_pages.items():
+        for raw_title, template in simple_pages.items():
             title = self._make_year_title(raw_title)
             if not self._prompt_add_page(title):
                 continue
@@ -386,9 +386,24 @@ class Wiki:
             self._add_page_from_template(
                 None,
                 title,
-                template_name,
+                template,
                 [self._year]
             )
+
+        for page in year_pages["extra_parameters"]:
+            title = self._make_year_title(page.get("title"))
+            if not self._prompt_add_page(title):
+                continue
+
+            template = self._make_year_title(page.get("template"))
+            parameters = {"1": self._year} | page.get("parameters")
+            self._add_page_from_template(
+                None,
+                title,
+                template,
+                parameters
+            )
+
         if self._prompt_add_page(year_pages["projects"]["title"]):
             self._add_projects_year_page()
         if self._prompt_add_page("categories"):
